@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Semester English Vocabulary Quiz & Teacher Portal</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Fredoka for friendly classroom headers -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- SheetJS (XLSX) for Excel Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Font Awesome for clean icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        h1, h2, .brand-font {
+            font-family: 'Fredoka', sans-serif;
+        }
+        .option-card {
+            transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .option-card:hover:not(.disabled-opt) {
+            transform: translateY(-1px);
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.95); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.3s ease-out forwards;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-200">
+                    <i class="fa-solid fa-graduation-cap text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">English Semester Quiz</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">6 Units • 20 Questions • Instant Feedback</p>
+                </div>
+            </div>
+
+            <!-- View Switcher Tabs -->
+            <nav class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <button id="tab-student" onclick="switchView('student')" class="px-3 sm:px-4 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-600 shadow-sm flex items-center gap-1.5">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                    <span>Student Quiz</span>
+                </button>
+                <button id="tab-teacher" onclick="handleTeacherTabClick()" class="px-3 sm:px-4 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+                    <i class="fa-solid fa-chalkboard-user"></i>
+                    <span>Teacher Dashboard</span>
+                    <span id="submission-badge" class="ml-1 bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Live Progress Bar (Student View Only) -->
+        <div id="progress-container" class="bg-slate-50 border-t border-slate-100 px-4 py-2">
+            <div class="max-w-5xl mx-auto flex items-center gap-3">
+                <span class="text-xs font-semibold text-slate-600 whitespace-nowrap">
+                    Progress: <span id="progress-text" class="text-indigo-600 font-bold">0 / 20</span>
+                </span>
+                <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                    <div id="progress-bar" class="bg-indigo-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <span id="progress-percent" class="text-xs font-bold text-slate-500 w-9 text-right">0%</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- Custom Toast / Alert Notification -->
+        <div id="toast-box" class="hidden fixed bottom-5 right-5 z-50 max-w-sm bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 animate-pop">
+            <i id="toast-icon" class="fa-solid fa-circle-info text-indigo-400 text-lg"></i>
+            <p id="toast-message" class="text-sm font-medium"></p>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- VIEW 1: STUDENT QUIZ VIEW                  -->
+        <!-- ========================================== -->
+        <div id="student-view" class="space-y-8">
+
+            <!-- Score Result Banner (Hidden until submitted) -->
+            <div id="score-banner" class="hidden bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 rounded-2xl p-6 sm:p-8 text-white shadow-xl animate-pop">
+                <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+                    <div class="text-center md:text-left space-y-2">
+                        <div class="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
+                            <i class="fa-solid fa-star text-yellow-300"></i> Quiz Completed!
+                        </div>
+                        <h2 id="result-greeting" class="text-2xl sm:text-3xl font-bold">Great job, Student!</h2>
+                        <p id="result-feedback-text" class="text-indigo-100 text-sm sm:text-base max-w-xl">
+                            Your score has been recorded for your teacher. Review your answers below to see what you got right and learn from any mistakes.
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-4 bg-white/15 backdrop-blur-md p-4 sm:p-5 rounded-2xl border border-white/25 shrink-0">
+                        <div class="text-center">
+                            <div class="text-xs uppercase tracking-wider text-indigo-200 font-semibold">Total Score</div>
+                            <div class="text-3xl sm:text-4xl font-extrabold mt-0.5">
+                                <span id="final-score">0</span><span class="text-xl text-indigo-200">/20</span>
+                            </div>
+                        </div>
+                        <div class="h-12 w-px bg-white/25"></div>
+                        <div class="text-center">
+                            <div class="text-xs uppercase tracking-wider text-indigo-200 font-semibold">Percentage</div>
+                            <div id="final-percent" class="text-3xl sm:text-4xl font-extrabold text-yellow-300 mt-0.5">0%</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-6 pt-5 border-t border-white/20 flex flex-wrap items-center justify-between gap-3">
+                    <p class="text-xs text-indigo-100"><i class="fa-solid fa-cloud-check mr-1"></i> Saved to Teacher Gradebook</p>
+                    <button onclick="resetQuizForNewStudent()" class="bg-white text-indigo-700 hover:bg-indigo-50 font-bold px-5 py-2.5 rounded-xl text-sm shadow-md transition flex items-center gap-2">
+                        <i class="fa-solid fa-rotate-right"></i>
+                        <span>Take Quiz Again (New Student)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Student Information Card -->
+            <section class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                <div class="flex items-center gap-2.5 mb-4">
+                    <span class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold">
+                        <i class="fa-solid fa-id-card"></i>
+                    </span>
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Student Information</h2>
+                        <p class="text-xs text-slate-500">Please enter your details before starting the quiz.</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label for="student-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                            Full Name / English Name <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="text" id="student-name" placeholder="e.g., Kevin Chen"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm transition">
+                    </div>
+                    <div>
+                        <label for="student-class" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                            Class / Grade <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="text" id="student-class" placeholder="e.g., 601 or Grade 6-A"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm transition">
+                    </div>
+                    <div>
+                        <label for="student-id" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                            Seat Number / Student ID <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="text" id="student-id" placeholder="e.g., 14 or S1024"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm transition">
+                    </div>
+                </div>
+            </section>
+
+            <!-- PART 1: Multiple Choice Questions (12 Questions) -->
+            <section class="space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-indigo-50 border border-indigo-100 px-5 py-4 rounded-2xl">
+                    <div>
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-600">Part 1 • 12 Points</span>
+                        <h2 class="text-xl font-bold text-slate-900">Multiple Choice Questions</h2>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-600">Choose the best vocabulary word to complete each item.</p>
+                </div>
+
+                <div id="mc-questions-container" class="space-y-4">
+                    <!-- Rendered dynamically via JS -->
+                </div>
+            </section>
+
+            <!-- PART 2: Fill-in-the-Blank Questions (8 Questions) -->
+            <section class="space-y-4">
+                <div class="bg-emerald-50 border border-emerald-100 px-5 py-4 rounded-2xl space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-700">Part 2 • 8 Points</span>
+                            <h2 class="text-xl font-bold text-slate-900">Fill-in-the-Blank Questions</h2>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-600">Type the best word from the Word Bank into each blank.</p>
+                    </div>
+
+                    <!-- Interactive Word Bank -->
+                    <div class="bg-white p-4 rounded-xl border border-emerald-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+                                <i class="fa-solid fa-box-open"></i> Word Bank (Click a word to copy or check off)
+                            </span>
+                            <span class="text-[11px] text-slate-400">Each word is used once</span>
+                        </div>
+                        <div id="word-bank-container" class="flex flex-wrap gap-2">
+                            <!-- Word pills rendered dynamically -->
+                        </div>
+                    </div>
+                </div>
+
+                <div id="fib-questions-container" class="space-y-4">
+                    <!-- Rendered dynamically via JS -->
+                </div>
+            </section>
+
+            <!-- Submit Button Area -->
+            <div id="submit-section" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="text-sm text-slate-600">
+                    <i class="fa-solid fa-circle-check text-indigo-500 mr-1.5"></i>
+                    Double-check your name and all 20 answers before submitting!
+                </div>
+                <button id="submit-btn" onclick="submitQuiz()" class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold px-8 py-3.5 rounded-xl shadow-lg shadow-indigo-200 transition flex items-center justify-center gap-2 text-base">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span>Submit Quiz & Get Score</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- VIEW 2: TEACHER DASHBOARD VIEW             -->
+        <!-- ========================================== -->
+        <div id="teacher-view" class="hidden space-y-6 animate-pop">
+
+            <!-- Teacher Header & Actions -->
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-md mb-1">
+                        <i class="fa-solid fa-lock-open"></i> Teacher Portal
+                    </div>
+                    <h2 class="text-2xl font-bold text-slate-900">Student Results & Gradebook</h2>
+                    <p class="text-sm text-slate-500">View real-time student submissions and download scores as an Excel spreadsheet.</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button onclick="loadSampleData()" class="px-3.5 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-vial text-indigo-500"></i>
+                        <span>Add Sample Student</span>
+                    </button>
+                    <button onclick="openClearModal()" class="px-3.5 py-2.5 rounded-xl border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Clear Records</span>
+                    </button>
+                    <button onclick="exportToExcel()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-200 transition flex items-center gap-2">
+                        <i class="fa-solid fa-file-excel text-base"></i>
+                        <span>Export Scores to Excel (.xlsx)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Summary Statistics Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Submissions</div>
+                    <div id="stat-total" class="text-3xl font-extrabold text-slate-900 mt-1">0</div>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Class Average</div>
+                    <div id="stat-avg" class="text-3xl font-extrabold text-indigo-600 mt-1">0%</div>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Highest Score</div>
+                    <div id="stat-high" class="text-3xl font-extrabold text-emerald-600 mt-1">0/20</div>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Lowest Score</div>
+                    <div id="stat-low" class="text-3xl font-extrabold text-amber-600 mt-1">0/20</div>
+                </div>
+            </div>
+
+            <!-- Filter & Search Bar -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/60">
+                    <div class="relative flex-grow max-w-md">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="teacher-search" oninput="renderTeacherTable()" placeholder="Search by student name, class, or ID..."
+                            class="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+                    </div>
+                    <div class="text-xs text-slate-500 flex items-center gap-2">
+                        <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+                        <span id="sync-status-text">Live Gradebook Synced</span>
+                    </div>
+                </div>
+
+                <!-- Results Table -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100/80 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+                                <th class="py-3.5 px-4 font-bold">Student Name</th>
+                                <th class="py-3.5 px-4 font-bold">Class</th>
+                                <th class="py-3.5 px-4 font-bold">ID / Seat</th>
+                                <th class="py-3.5 px-4 font-bold">Score</th>
+                                <th class="py-3.5 px-4 font-bold">Percentage</th>
+                                <th class="py-3.5 px-4 font-bold">Submitted At</th>
+                                <th class="py-3.5 px-4 font-bold text-right">Details</th>
+                            </tr>
+                        </thead>
+                        <tbody id="teacher-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Rows injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Empty State -->
+                <div id="teacher-empty-state" class="py-12 px-4 text-center">
+                    <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-2xl">
+                        <i class="fa-solid fa-folder-open"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-800">No student submissions yet</h3>
+                    <p class="text-sm text-slate-500 max-w-md mx-auto mt-1">
+                        When students submit their quizzes on the Student Quiz tab, their scores will automatically appear here.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- MODALS (Teacher PIN, Student Detail, Clear) -->
+    <!-- ========================================== -->
+
+    <!-- Teacher PIN Modal -->
+    <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl animate-pop">
+            <div class="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl mb-4">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900">Teacher Access</h3>
+            <p class="text-sm text-slate-500 mt-1">Enter the teacher PIN to view student scores and export Excel files.</p>
+            <div class="mt-4">
+                <input type="password" id="pin-input" maxlength="8" placeholder="Enter PIN (Hint: 1234)"
+                    onkeydown="if(event.key==='Enter') verifyPin()"
+                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-center text-lg tracking-widest font-bold">
+                <p id="pin-error" class="hidden text-xs text-rose-600 font-semibold mt-1.5 text-center">Incorrect PIN. Try 1234.</p>
+            </div>
+            <div class="mt-5 flex items-center gap-2.5">
+                <button onclick="closePinModal()" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-600 font-semibold text-sm hover:bg-slate-50">Cancel</button>
+                <button onclick="verifyPin()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 shadow-md">Unlock</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Answer Breakdown Modal -->
+    <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl animate-pop">
+            <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+                <div>
+                    <h3 id="detail-modal-title" class="text-lg font-bold text-slate-900">Student Answer Breakdown</h3>
+                    <p id="detail-modal-subtitle" class="text-xs text-slate-500"></p>
+                </div>
+                <button onclick="closeDetailModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="detail-modal-body" class="p-5 overflow-y-auto space-y-2.5 text-sm">
+                <!-- Question breakdown rendered here -->
+            </div>
+            <div class="p-4 border-t border-slate-200 bg-slate-50 rounded-b-2xl flex justify-end">
+                <button onclick="closeDetailModal()" class="px-5 py-2 rounded-xl bg-slate-800 text-white font-semibold text-sm hover:bg-slate-900">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Clear Confirmation Modal -->
+    <div id="clear-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl animate-pop">
+            <div class="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl mb-4">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900">Clear All Records?</h3>
+            <p class="text-sm text-slate-500 mt-1">This will remove all saved student submissions from the dashboard. Make sure you have exported your Excel file first!</p>
+            <div class="mt-5 flex items-center gap-2.5">
+                <button onclick="closeClearModal()" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-600 font-semibold text-sm hover:bg-slate-50">Cancel</button>
+                <button onclick="confirmClearRecords()" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-sm hover:bg-rose-700">Yes, Clear All</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK & Application Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // 1. QUIZ DATA (20 Questions across 6 Units)
+        // ==========================================
+        const QUIZ_QUESTIONS = [
+            // PART 1: MULTIPLE CHOICE (12 Questions - 2 per unit)
+            {
+                id: 1,
+                type: 'mc',
+                unit: 'Unit 1: Sing Along',
+                unitColor: 'bg-pink-100 text-pink-700',
+                question: 'A person who speaks or chants lyrics quickly to a strong musical rhythm is called a _________.',
+                options: ['clerk', 'rapper', 'passenger', 'weather reporter'],
+                answer: 'rapper',
+                explanation: 'A rapper performs rap music along with a beat.'
+            },
+            {
+                id: 2,
+                type: 'mc',
+                unit: 'Unit 1: Sing Along',
+                unitColor: 'bg-pink-100 text-pink-700',
+                question: 'Which pair of words from our "Sing Along" song rhyme with each other?',
+                options: ['beat / head', 'school / cool', 'rap / movements', 'class / fun'],
+                answer: 'school / cool',
+                explanation: '"School" and "cool" end with the same sound, so they rhyme.'
+            },
+            {
+                id: 3,
+                type: 'mc',
+                unit: 'Unit 2: Olympics',
+                unitColor: 'bg-blue-100 text-blue-700',
+                question: 'Which of the following is an individual sport from our vocabulary list?',
+                options: ['table tennis', 'basketball', 'soccer', 'baseball'],
+                answer: 'table tennis',
+                explanation: 'Table tennis, boxing, tennis, speed skating, and swimming are individual sports.'
+            },
+            {
+                id: 4,
+                type: 'mc',
+                unit: 'Unit 2: Olympics',
+                unitColor: 'bg-blue-100 text-blue-700',
+                question: 'My _________ is Taiwanese, and the country I play for in the Olympics is Taiwan.',
+                options: ['ethnicity', 'destination', 'nationality', 'attraction'],
+                answer: 'nationality',
+                explanation: 'Nationality refers to the country a person belongs to or represents.'
+            },
+            {
+                id: 5,
+                type: 'mc',
+                unit: 'Unit 3: Tour Guide',
+                unitColor: 'bg-amber-100 text-amber-800',
+                question: 'If you want to relax in warm mineral water in northern Taiwan, you should visit _________.',
+                options: ['Maokong gondola', 'Longshan Temple', 'Beitou hot springs', 'Taipei 101'],
+                answer: 'Beitou hot springs',
+                explanation: 'Beitou is a famous attraction in Taipei known for its hot springs.'
+            },
+            {
+                id: 6,
+                type: 'mc',
+                unit: 'Unit 3: Tour Guide',
+                unitColor: 'bg-amber-100 text-amber-800',
+                question: 'A _________ shows tourists around famous places and explains why they are special.',
+                options: ['tour guide', 'clerk', 'reporter', 'rapper'],
+                answer: 'tour guide',
+                explanation: 'A tour guide leads visitors through famous attractions.'
+            },
+            {
+                id: 7,
+                type: 'mc',
+                unit: 'Unit 4: Travel Plans',
+                unitColor: 'bg-cyan-100 text-cyan-800',
+                question: 'If you are flying to Japan and then flying back home next week, you need to buy a _________ ticket.',
+                options: ['one-way trip', 'destination', 'round-trip', 'passenger'],
+                answer: 'round-trip',
+                explanation: 'A round-trip ticket covers going to a destination and returning home.'
+            },
+            {
+                id: 8,
+                type: 'mc',
+                unit: 'Unit 4: Travel Plans',
+                unitColor: 'bg-cyan-100 text-cyan-800',
+                question: 'Which of the following is a fast rail transportation used to travel between cities in Taiwan?',
+                options: ['skateboard', 'THSR', 'jeep', 'helicopter'],
+                answer: 'THSR',
+                explanation: 'THSR stands for Taiwan High Speed Rail.'
+            },
+            {
+                id: 9,
+                type: 'mc',
+                unit: 'Unit 5: Weather Report',
+                unitColor: 'bg-sky-100 text-sky-800',
+                question: 'When the weather reporter says there is an 80% chance of rain, the ground outside will likely be _________.',
+                options: ['dry', 'sunny', 'wet', 'mild'],
+                answer: 'wet',
+                explanation: 'Rainy weather makes everything wet.'
+            },
+            {
+                id: 10,
+                type: 'mc',
+                unit: 'Unit 5: Weather Report',
+                unitColor: 'bg-sky-100 text-sky-800',
+                question: '"The highest temperature today is 32 _________, so it will feel very hot outside."',
+                options: ['forecasts', 'degrees', 'news', 'reports'],
+                answer: 'degrees',
+                explanation: 'Temperature is measured in degrees.'
+            },
+            {
+                id: 11,
+                type: 'mc',
+                unit: 'Unit 6: All about Me',
+                unitColor: 'bg-purple-100 text-purple-800',
+                question: 'You are very excited and ready to go to Junior High School next year. Which adjective describes how you feel?',
+                options: ['disappointed', 'scared', 'eager', 'bad'],
+                answer: 'eager',
+                explanation: '"Eager" means excited and enthusiastic about something coming soon.'
+            },
+            {
+                id: 12,
+                type: 'mc',
+                unit: 'Unit 6: All about Me',
+                unitColor: 'bg-purple-100 text-purple-800',
+                question: 'An art project made by arranging different photos and pictures onto one poster to show who you are is a _________.',
+                options: ['collage', 'subject', 'hobby', 'forecast'],
+                answer: 'collage',
+                explanation: 'A collage combines pictures to describe or represent yourself.'
+            },
+
+            // PART 2: FILL-IN-THE-BLANK (8 Questions)
+            {
+                id: 13,
+                type: 'fib',
+                unit: 'Unit 1: Sing Along',
+                unitColor: 'bg-pink-100 text-pink-700',
+                beforeBlank: 'In our rap song, we use hand, head, and body',
+                afterBlank: 'while we sing along to the beat.',
+                answer: 'movements',
+                explanation: 'Hand, leg, head, and body movements go along with a rap beat.'
+            },
+            {
+                id: 14,
+                type: 'fib',
+                unit: 'Unit 2: Olympics',
+                unitColor: 'bg-blue-100 text-blue-700',
+                beforeBlank: 'If an athlete wins first place at the Olympics, they receive a gold',
+                afterBlank: '.',
+                answer: 'medal',
+                explanation: 'Olympic champions win a gold medal.'
+            },
+            {
+                id: 15,
+                type: 'fib',
+                unit: 'Unit 3: Tour Guide',
+                unitColor: 'bg-amber-100 text-amber-800',
+                beforeBlank: 'Raohe, Shilin, and Huaxi Street are all famous',
+                afterBlank: 'in Taipei where people eat delicious food.',
+                answer: 'night markets',
+                explanation: 'Raohe, Shilin, and Huaxi Street are famous Taiwan night markets.'
+            },
+            {
+                id: 16,
+                type: 'fib',
+                unit: 'Unit 4: Travel Plans',
+                unitColor: 'bg-cyan-100 text-cyan-800',
+                beforeBlank: 'At the train station ticket counter, the',
+                afterBlank: 'asked the passenger, "Hello, can I help you?"',
+                answer: 'clerk',
+                explanation: 'A clerk sells tickets to passengers at a station or counter.'
+            },
+            {
+                id: 17,
+                type: 'fib',
+                unit: 'Unit 4: Travel Plans',
+                unitColor: 'bg-cyan-100 text-cyan-800',
+                beforeBlank: 'Tokyo is a very popular travel',
+                afterBlank: 'for tourists who want to visit Japan.',
+                answer: 'destination',
+                explanation: 'A destination is the place to which someone is traveling.'
+            },
+            {
+                id: 18,
+                type: 'fib',
+                unit: 'Unit 5: Weather Report',
+                unitColor: 'bg-sky-100 text-sky-800',
+                beforeBlank: 'Before you choose what clothes to wear for the day, you should watch the weather',
+                afterBlank: 'on the news.',
+                answer: 'forecast',
+                explanation: 'A weather forecast predicts the upcoming temperature and weather.'
+            },
+            {
+                id: 19,
+                type: 'fib',
+                unit: 'Unit 6: All about Me',
+                unitColor: 'bg-purple-100 text-purple-800',
+                beforeBlank: 'Reading books, cooking, and playing tennis are some of my favorite',
+                afterBlank: '.',
+                answer: 'hobbies',
+                explanation: 'Activities you enjoy doing in your free time are called hobbies.'
+            },
+            {
+                id: 20,
+                type: 'fib',
+                unit: 'Unit 6: All about Me',
+                unitColor: 'bg-purple-100 text-purple-800',
+                beforeBlank: 'I put a picture of a lion on my collage because I want it to',
+                afterBlank: 'my bravery.',
+                answer: 'represent',
+                explanation: '"Represent" means to act as a symbol or sign for something about you.'
+            }
+        ];
+
+        const WORD_BANK = [
+            'destination', 'medal', 'forecast', 'represent',
+            'movements', 'clerk', 'night markets', 'hobbies'
+        ];
+
+        // ==========================================
+        // 2. STATE & FIREBASE PERSISTENCE SETUP
+        // ==========================================
+        let submissions = [];
+        let isQuizSubmitted = false;
+        let isTeacherUnlocked = false;
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'semester-vocab-quiz';
+
+        // Initialize Firebase if config is available
+        async function initCloudStorage() {
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    onAuthStateChanged(auth, (user) => {
+                        currentUser = user;
+                        if (user) {
+                            subscribeToSubmissions();
+                        }
+                    });
+                } else {
+                    updateSyncIndicator(false);
+                }
+            } catch (err) {
+                console.error("Cloud storage init fallback:", err);
+                updateSyncIndicator(false);
+            }
+        }
+
+        function subscribeToSubmissions() {
+            if (!db || !currentUser) return;
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'quiz_submissions');
+            onSnapshot(colRef, (snapshot) => {
+                const cloudData = [];
+                snapshot.forEach((docSnap) => {
+                    cloudData.push({ docId: docSnap.id, ...docSnap.data() });
+                });
+                // Sort newest first in JS memory
+                cloudData.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                submissions = cloudData;
+                updateTeacherUI();
+                updateSyncIndicator(true);
+            }, (error) => {
+                console.error("Snapshot listener error:", error);
+                updateSyncIndicator(false);
+            });
+        }
+
+        function updateSyncIndicator(isConnected) {
+            const dot = document.getElementById('sync-status-dot');
+            const text = document.getElementById('sync-status-text');
+            if (isConnected) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block';
+                text.textContent = 'Cloud Gradebook Connected';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-indigo-500 inline-block';
+                text.textContent = 'Session Gradebook Active';
+            }
+        }
+
+        // ==========================================
+        // 3. RENDER QUIZ UI
+        // ==========================================
+        function renderQuiz() {
+            const mcContainer = document.getElementById('mc-questions-container');
+            const fibContainer = document.getElementById('fib-questions-container');
+            const wordBankContainer = document.getElementById('word-bank-container');
+
+            mcContainer.innerHTML = '';
+            fibContainer.innerHTML = '';
+            wordBankContainer.innerHTML = '';
+
+            // Render Word Bank Pills
+            WORD_BANK.forEach((word, idx) => {
+                const pill = document.createElement('button');
+                pill.type = 'button';
+                pill.id = `wb-pill-${idx}`;
+                pill.className = 'px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer';
+                pill.innerHTML = `<span>${word}</span>`;
+                pill.onclick = () => {
+                    pill.classList.toggle('line-through');
+                    pill.classList.toggle('opacity-50');
+                };
+                wordBankContainer.appendChild(pill);
+            });
+
+            // Render Questions
+            QUIZ_QUESTIONS.forEach((q) => {
+                if (q.type === 'mc') {
+                    const card = document.createElement('div');
+                    card.id = `q-card-${q.id}`;
+                    card.className = 'bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm transition-all';
+
+                    const letters = ['A', 'B', 'C', 'D'];
+                    const optionsHtml = q.options.map((opt, idx) => `
+                        <label id="opt-label-${q.id}-${idx}" class="option-card flex items-center gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 cursor-pointer select-none">
+                            <input type="radio" name="q_${q.id}" value="${opt}" onchange="updateProgress()" class="w-4 h-4 text-indigo-600 focus:ring-indigo-500 border-slate-300">
+                            <span class="w-6 h-6 rounded-md bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">${letters[idx]}</span>
+                            <span class="text-sm sm:text-base font-medium text-slate-800">${opt}</span>
+                        </label>
+                    `).join('');
+
+                    card.innerHTML = `
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg ${q.unitColor}">
+                                ${q.unit}
+                            </span>
+                            <span id="q-status-${q.id}" class="text-xs font-bold text-slate-400">Question ${q.id} of 20</span>
+                        </div>
+                        <p class="text-base sm:text-lg font-semibold text-slate-900 mb-4 leading-snug">
+                            <span class="text-indigo-600 font-bold mr-1">${q.id}.</span> ${q.question}
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            ${optionsHtml}
+                        </div>
+                        <div id="feedback-${q.id}" class="hidden mt-4 p-3.5 rounded-xl text-sm"></div>
+                    `;
+                    mcContainer.appendChild(card);
+                } else {
+                    const card = document.createElement('div');
+                    card.id = `q-card-${q.id}`;
+                    card.className = 'bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm transition-all';
+
+                    card.innerHTML = `
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <span class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg ${q.unitColor}">
+                                ${q.unit}
+                            </span>
+                            <span id="q-status-${q.id}" class="text-xs font-bold text-slate-400">Question ${q.id} of 20</span>
+                        </div>
+                        <div class="text-base sm:text-lg font-medium text-slate-900 leading-relaxed">
+                            <span class="text-emerald-600 font-bold mr-1">${q.id}.</span>
+                            <span>${q.beforeBlank}</span>
+                            <input type="text" id="fib-input-${q.id}" oninput="updateProgress()" autocomplete="off" placeholder="type word..."
+                                class="mx-1.5 my-1 px-3 py-1 w-44 sm:w-52 rounded-lg border-2 border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-center font-bold text-emerald-800 bg-slate-50 transition">
+                            <span>${q.afterBlank}</span>
+                        </div>
+                        <div id="feedback-${q.id}" class="hidden mt-4 p-3.5 rounded-xl text-sm"></div>
+                    `;
+                    fibContainer.appendChild(card);
+                }
+            });
+            updateProgress();
+        }
+
+        // ==========================================
+        // 4. PROGRESS & GRADING LOGIC
+        // ==========================================
+        window.updateProgress = function() {
+            if (isQuizSubmitted) return;
+            let answeredCount = 0;
+
+            QUIZ_QUESTIONS.forEach((q) => {
+                if (q.type === 'mc') {
+                    const selected = document.querySelector(`input[name="q_${q.id}"]:checked`);
+                    if (selected) answeredCount++;
+                } else {
+                    const val = document.getElementById(`fib-input-${q.id}`).value.trim();
+                    if (val.length > 0) answeredCount++;
+                }
+            });
+
+            const pct = Math.round((answeredCount / QUIZ_QUESTIONS.length) * 100);
+            document.getElementById('progress-text').textContent = `${answeredCount} / 20`;
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+            document.getElementById('progress-percent').textContent = `${pct}%`;
+        };
+
+        function normalizeAnswer(str) {
+            return String(str || '')
+                .toLowerCase()
+                .trim()
+                .replace(/\s+/g, ' ')
+                .replace(/[.,!?]+$/, '');
+        }
+
+        window.submitQuiz = async function() {
+            if (isQuizSubmitted) return;
+
+            const studentName = document.getElementById('student-name').value.trim();
+            const studentClass = document.getElementById('student-class').value.trim();
+            const studentId = document.getElementById('student-id').value.trim();
+
+            if (!studentName || !studentClass || !studentId) {
+                showToast('Please enter your Name, Class, and Student ID at the top first!', 'error');
+                document.getElementById('student-name').focus();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                return;
+            }
+
+            let score = 0;
+            const questionResults = [];
+
+            QUIZ_QUESTIONS.forEach((q) => {
+                let userAnswer = '';
+                let isCorrect = false;
+
+                const card = document.getElementById(`q-card-${q.id}`);
+                const feedbackBox = document.getElementById(`feedback-${q.id}`);
+                const statusBadge = document.getElementById(`q-status-${q.id}`);
+
+                if (q.type === 'mc') {
+                    const selected = document.querySelector(`input[name="q_${q.id}"]:checked`);
+                    userAnswer = selected ? selected.value : '(No answer)';
+                    isCorrect = normalizeAnswer(userAnswer) === normalizeAnswer(q.answer);
+
+                    // Disable inputs and highlight options
+                    const radios = document.querySelectorAll(`input[name="q_${q.id}"]`);
+                    radios.forEach((radio, idx) => {
+                        radio.disabled = true;
+                        const label = document.getElementById(`opt-label-${q.id}-${idx}`);
+                        label.classList.add('disabled-opt', 'cursor-default');
+
+                        if (normalizeAnswer(radio.value) === normalizeAnswer(q.answer)) {
+                            label.classList.remove('border-slate-200');
+                            label.classList.add('border-emerald-500', 'bg-emerald-50', 'ring-1', 'ring-emerald-500');
+                        } else if (radio.checked && !isCorrect) {
+                            label.classList.remove('border-slate-200');
+                            label.classList.add('border-rose-400', 'bg-rose-50');
+                        }
+                    });
+                } else {
+                    const inputEl = document.getElementById(`fib-input-${q.id}`);
+                    userAnswer = inputEl.value.trim();
+                    isCorrect = normalizeAnswer(userAnswer) === normalizeAnswer(q.answer);
+                    inputEl.disabled = true;
+
+                    if (isCorrect) {
+                        inputEl.classList.remove('border-slate-300', 'bg-slate-50');
+                        inputEl.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-800');
+                    } else {
+                        inputEl.classList.remove('border-slate-300', 'bg-slate-50');
+                        inputEl.classList.add('border-rose-400', 'bg-rose-50', 'text-rose-800');
+                    }
+                }
+
+                if (isCorrect) {
+                    score++;
+                    card.classList.remove('border-slate-200');
+                    card.classList.add('border-emerald-300', 'bg-emerald-50/15');
+                    statusBadge.innerHTML = `<span class="text-emerald-600"><i class="fa-solid fa-circle-check mr-1"></i>Correct (+1)</span>`;
+                    feedbackBox.className = 'mt-4 p-3.5 rounded-xl text-sm bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-start gap-2.5';
+                    feedbackBox.innerHTML = `
+                        <i class="fa-solid fa-check-circle text-emerald-600 mt-0.5"></i>
+                        <div><strong>Correct!</strong> ${q.explanation}</div>
+                    `;
+                } else {
+                    card.classList.remove('border-slate-200');
+                    card.classList.add('border-rose-300', 'bg-rose-50/15');
+                    statusBadge.innerHTML = `<span class="text-rose-600"><i class="fa-solid fa-circle-xmark mr-1"></i>Incorrect (0)</span>`;
+                    feedbackBox.className = 'mt-4 p-3.5 rounded-xl text-sm bg-rose-50 border border-rose-200 text-rose-900 flex items-start gap-2.5';
+                    feedbackBox.innerHTML = `
+                        <i class="fa-solid fa-circle-exclamation text-rose-600 mt-0.5"></i>
+                        <div>
+                            <div><strong>Your answer:</strong> ${userAnswer || '(Blank)'} &nbsp;|&nbsp; <strong>Correct answer:</strong> <span class="underline font-bold text-emerald-800">${q.answer}</span></div>
+                            <div class="text-xs text-rose-700 mt-1">${q.explanation}</div>
+                        </div>
+                    `;
+                }
+
+                questionResults.push({
+                    qNum: q.id,
+                    unit: q.unit,
+                    userAnswer: userAnswer || '(Blank)',
+                    correctAnswer: q.answer,
+                    isCorrect: isCorrect
+                });
+            });
+
+            isQuizSubmitted = true;
+
+            // Lock student info fields
+            document.getElementById('student-name').disabled = true;
+            document.getElementById('student-class').disabled = true;
+            document.getElementById('student-id').disabled = true;
+            document.getElementById('submit-section').classList.add('hidden');
+
+            // Update Score Banner
+            const percentage = Math.round((score / QUIZ_QUESTIONS.length) * 100);
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-percent').textContent = `${percentage}%`;
+
+            let greeting = `Awesome work, ${studentName}!`;
+            if (percentage === 100) greeting = `Perfect 100%, ${studentName}! Superstar!`;
+            else if (percentage >= 80) greeting = `Great job, ${studentName}!`;
+            else if (percentage >= 60) greeting = `Good effort, ${studentName}!`;
+            else greeting = `Keep practicing, ${studentName}!`;
+
+            document.getElementById('result-greeting').textContent = greeting;
+            document.getElementById('score-banner').classList.remove('hidden');
+
+            // Prepare Submission Record
+            const now = new Date();
+            const record = {
+                name: studentName,
+                studentClass: studentClass,
+                studentId: studentId,
+                score: score,
+                total: QUIZ_QUESTIONS.length,
+                percentage: percentage,
+                submittedAt: now.toLocaleString('en-US', {
+                    year: 'numeric', month: 'short', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit'
+                }),
+                timestamp: Date.now(),
+                details: questionResults
+            };
+
+            // Save to Cloud if connected, and update in-memory state immediately
+            submissions.unshift(record);
+            updateTeacherUI();
+
+            if (db && currentUser) {
+                try {
+                    const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'quiz_submissions');
+                    await addDoc(colRef, record);
+                } catch (e) {
+                    console.error("Failed to save to cloud:", e);
+                }
+            }
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(`Quiz submitted! You scored ${score}/20 (${percentage}%).`, 'success');
+        };
+
+        window.resetQuizForNewStudent = function() {
+            isQuizSubmitted = false;
+            document.getElementById('score-banner').classList.add('hidden');
+            document.getElementById('submit-section').classList.remove('hidden');
+
+            const nameEl = document.getElementById('student-name');
+            const classEl = document.getElementById('student-class');
+            const idEl = document.getElementById('student-id');
+
+            nameEl.disabled = false;
+            classEl.disabled = false;
+            idEl.disabled = false;
+            nameEl.value = '';
+            idEl.value = '';
+            // Keep class filled in case next student is in the same classroom, or allow edit
+
+            renderQuiz();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast('Quiz reset and ready for the next student!', 'info');
+        };
+
+        // ==========================================
+        // 5. TEACHER DASHBOARD & EXCEL EXPORT
+        // ==========================================
+        window.switchView = function(view) {
+            const studentView = document.getElementById('student-view');
+            const teacherView = document.getElementById('teacher-view');
+            const tabStudent = document.getElementById('tab-student');
+            const tabTeacher = document.getElementById('tab-teacher');
+            const progressContainer = document.getElementById('progress-container');
+
+            if (view === 'student') {
+                studentView.classList.remove('hidden');
+                teacherView.classList.add('hidden');
+                progressContainer.classList.remove('hidden');
+
+                tabStudent.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-600 shadow-sm flex items-center gap-1.5';
+                tabTeacher.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+            } else {
+                studentView.classList.add('hidden');
+                teacherView.classList.remove('hidden');
+                progressContainer.classList.add('hidden');
+
+                tabTeacher.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-sm font-semibold transition-all bg-white text-indigo-600 shadow-sm flex items-center gap-1.5';
+                tabStudent.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-1.5';
+                updateTeacherUI();
+            }
+        };
+
+        window.handleTeacherTabClick = function() {
+            if (isTeacherUnlocked) {
+                switchView('teacher');
+            } else {
+                document.getElementById('pin-input').value = '';
+                document.getElementById('pin-error').classList.add('hidden');
+                document.getElementById('pin-modal').classList.remove('hidden');
+                setTimeout(() => document.getElementById('pin-input').focus(), 100);
+            }
+        };
+
+        window.closePinModal = function() {
+            document.getElementById('pin-modal').classList.add('hidden');
+        };
+
+        window.verifyPin = function() {
+            const pin = document.getElementById('pin-input').value.trim();
+            if (pin === '1234') {
+                isTeacherUnlocked = true;
+                closePinModal();
+                switchView('teacher');
+                showToast('Teacher Dashboard unlocked!', 'success');
+            } else {
+                document.getElementById('pin-error').classList.remove('hidden');
+            }
+        };
+
+        function updateTeacherUI() {
+            document.getElementById('submission-badge').textContent = submissions.length;
+            document.getElementById('stat-total').textContent = submissions.length;
+
+            if (submissions.length === 0) {
+                document.getElementById('stat-avg').textContent = '0%';
+                document.getElementById('stat-high').textContent = '0/20';
+                document.getElementById('stat-low').textContent = '0/20';
+            } else {
+                const totalPct = submissions.reduce((sum, s) => sum + s.percentage, 0);
+                const avgPct = Math.round(totalPct / submissions.length);
+                const scores = submissions.map(s => s.score);
+                const maxScore = Math.max(...scores);
+                const minScore = Math.min(...scores);
+
+                document.getElementById('stat-avg').textContent = `${avgPct}%`;
+                document.getElementById('stat-high').textContent = `${maxScore}/20`;
+                document.getElementById('stat-low').textContent = `${minScore}/20`;
+            }
+
+            renderTeacherTable();
+        }
+
+        window.renderTeacherTable = function() {
+            const tbody = document.getElementById('teacher-table-body');
+            const emptyState = document.getElementById('teacher-empty-state');
+            const query = (document.getElementById('teacher-search').value || '').toLowerCase().trim();
+
+            const filtered = submissions.filter(s =>
+                s.name.toLowerCase().includes(query) ||
+                s.studentClass.toLowerCase().includes(query) ||
+                s.studentId.toLowerCase().includes(query)
+            );
+
+            tbody.innerHTML = '';
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            filtered.forEach((sub, idx) => {
+                const badgeColor = sub.percentage >= 80
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : sub.percentage >= 60
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-rose-100 text-rose-800';
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="py-3.5 px-4 font-bold text-slate-900">${escapeHtml(sub.name)}</td>
+                    <td class="py-3.5 px-4 text-slate-600">${escapeHtml(sub.studentClass)}</td>
+                    <td class="py-3.5 px-4 text-slate-600 font-mono text-xs">${escapeHtml(sub.studentId)}</td>
+                    <td class="py-3.5 px-4 font-extrabold text-indigo-600">${sub.score} / 20</td>
+                    <td class="py-3.5 px-4">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold ${badgeColor}">${sub.percentage}%</span>
+                    </td>
+                    <td class="py-3.5 px-4 text-xs text-slate-500">${escapeHtml(sub.submittedAt)}</td>
+                    <td class="py-3.5 px-4 text-right">
+                        <button onclick="viewStudentDetails(${idx})" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition">
+                            View Answers
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        };
+
+        window.viewStudentDetails = function(filteredIndex) {
+            const query = (document.getElementById('teacher-search').value || '').toLowerCase().trim();
+            const filtered = submissions.filter(s =>
+                s.name.toLowerCase().includes(query) ||
+                s.studentClass.toLowerCase().includes(query) ||
+                s.studentId.toLowerCase().includes(query)
+            );
+            const sub = filtered[filteredIndex];
+            if (!sub) return;
+
+            document.getElementById('detail-modal-title').textContent = `${sub.name} (${sub.studentClass} • ID: ${sub.studentId})`;
+            document.getElementById('detail-modal-subtitle').textContent = `Score: ${sub.score}/20 (${sub.percentage}%) • Submitted: ${sub.submittedAt}`;
+
+            const body = document.getElementById('detail-modal-body');
+            body.innerHTML = sub.details.map(d => `
+                <div class="p-3 rounded-xl border ${d.isCorrect ? 'border-emerald-200 bg-emerald-50/50' : 'border-rose-200 bg-rose-50/50'} flex items-center justify-between gap-3">
+                    <div>
+                        <div class="text-xs font-bold text-slate-500">Q${d.qNum} • ${d.unit}</div>
+                        <div class="text-sm font-medium text-slate-800 mt-0.5">
+                            Student: <span class="font-bold ${d.isCorrect ? 'text-emerald-700' : 'text-rose-700'}">${escapeHtml(d.userAnswer)}</span>
+                            ${!d.isCorrect ? `<span class="text-slate-400 mx-1">→</span> Correct: <span class="font-bold text-emerald-700">${escapeHtml(d.correctAnswer)}</span>` : ''}
+                        </div>
+                    </div>
+                    <div class="shrink-0">
+                        ${d.isCorrect
+                            ? '<span class="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center"><i class="fa-solid fa-check"></i></span>'
+                            : '<span class="w-7 h-7 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></span>'}
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('detail-modal').classList.remove('hidden');
+        };
+
+        window.closeDetailModal = function() {
+            document.getElementById('detail-modal').classList.add('hidden');
+        };
+
+        // Export to Excel (.xlsx) using SheetJS
+        window.exportToExcel = function() {
+            if (submissions.length === 0) {
+                showToast('No student submissions available to export yet.', 'error');
+                return;
+            }
+
+            try {
+                // Sheet 1: Summary Scores
+                const summaryRows = submissions.map((sub, i) => {
+                    const row = {
+                        'No.': i + 1,
+                        'Student Name': sub.name,
+                        'Class / Grade': sub.studentClass,
+                        'Student ID': sub.studentId,
+                        'Score (/20)': sub.score,
+                        'Percentage (%)': sub.percentage,
+                        'Submission Time': sub.submittedAt
+                    };
+                    // Add individual Q1 - Q20 columns (1 = Correct, 0 = Incorrect)
+                    if (sub.details && Array.isArray(sub.details)) {
+                        sub.details.forEach(d => {
+                            row[`Q${d.qNum} (${d.correctAnswer})`] = d.isCorrect ? 1 : 0;
+                        });
+                    }
+                    return row;
+                });
+
+                // Sheet 2: Detailed Student Answers
+                const detailRows = [];
+                submissions.forEach(sub => {
+                    if (sub.details && Array.isArray(sub.details)) {
+                        sub.details.forEach(d => {
+                            detailRows.push({
+                                'Student Name': sub.name,
+                                'Class': sub.studentClass,
+                                'Student ID': sub.studentId,
+                                'Question #': d.qNum,
+                                'Unit': d.unit,
+                                'Student Answer': d.userAnswer,
+                                'Correct Answer': d.correctAnswer,
+                                'Result': d.isCorrect ? 'Correct' : 'Incorrect'
+                            });
+                        });
+                    }
+                });
+
+                const wb = XLSX.utils.book_new();
+                const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+                const wsDetails = XLSX.utils.json_to_sheet(detailRows);
+
+                // Set readable column widths for Summary Sheet
+                wsSummary['!cols'] = [
+                    { wch: 5 },  // No.
+                    { wch: 20 }, // Student Name
+                    { wch: 14 }, // Class
+                    { wch: 14 }, // Student ID
+                    { wch: 12 }, // Score
+                    { wch: 15 }, // Percentage
+                    { wch: 22 }  // Time
+                ];
+
+                XLSX.utils.book_append_sheet(wb, wsSummary, 'Student Scores Summary');
+                XLSX.utils.book_append_sheet(wb, wsDetails, 'Question Breakdown');
+
+                const dateStr = new Date().toISOString().slice(0, 10);
+                XLSX.writeFile(wb, `Semester_Vocab_Quiz_Scores_${dateStr}.xlsx`);
+                showToast('Excel file (.xlsx) downloaded successfully!', 'success');
+            } catch (err) {
+                console.error('Excel export failed:', err);
+                showToast('Could not generate Excel file. Please try again.', 'error');
+            }
+        };
+
+        // Load sample student data for easy teacher testing
+        window.loadSampleData = async function() {
+            const sampleNames = [
+                { name: 'Emily Lin', cls: '601', id: '05', score: 19 },
+                { name: 'Jason Wang', cls: '601', id: '12', score: 16 },
+                { name: 'Chloe Huang', cls: '602', id: '08', score: 20 }
+            ];
+            const pick = sampleNames[submissions.length % sampleNames.length];
+
+            const details = QUIZ_QUESTIONS.map((q, i) => {
+                const isCorrect = i < pick.score;
+                return {
+                    qNum: q.id,
+                    unit: q.unit,
+                    userAnswer: isCorrect ? q.answer : 'wrong answer',
+                    correctAnswer: q.answer,
+                    isCorrect: isCorrect
+                };
+            });
+
+            const sampleRecord = {
+                name: pick.name,
+                studentClass: pick.cls,
+                studentId: pick.id,
+                score: pick.score,
+                total: 20,
+                percentage: Math.round((pick.score / 20) * 100),
+                submittedAt: new Date().toLocaleString('en-US', {
+                    year: 'numeric', month: 'short', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit'
+                }),
+                timestamp: Date.now(),
+                details: details
+            };
+
+            submissions.unshift(sampleRecord);
+            updateTeacherUI();
+
+            if (db && currentUser) {
+                try {
+                    const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'quiz_submissions');
+                    await addDoc(colRef, sampleRecord);
+                } catch (e) {
+                    console.error(e);
+                }
+            }
+            showToast(`Added sample record for ${pick.name}.`, 'info');
+        };
+
+        window.openClearModal = function() {
+            if (submissions.length === 0) {
+                showToast('Gradebook is already empty.', 'info');
+                return;
+            }
+            document.getElementById('clear-modal').classList.remove('hidden');
+        };
+
+        window.closeClearModal = function() {
+            document.getElementById('clear-modal').classList.add('hidden');
+        };
+
+        window.confirmClearRecords = async function() {
+            closeClearModal();
+            const toDelete = [...submissions];
+            submissions = [];
+            updateTeacherUI();
+
+            if (db && currentUser) {
+                for (const item of toDelete) {
+                    if (item.docId) {
+                        try {
+                            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'quiz_submissions', item.docId));
+                        } catch (e) {
+                            console.error(e);
+                        }
+                    }
+                }
+            }
+            showToast('All student records cleared.', 'info');
+        };
+
+        // ==========================================
+        // 6. HELPERS & INITIALIZATION
+        // ==========================================
+        function showToast(msg, type = 'info') {
+            const box = document.getElementById('toast-box');
+            const icon = document.getElementById('toast-icon');
+            const text = document.getElementById('toast-message');
+
+            text.textContent = msg;
+            if (type === 'error') {
+                icon.className = 'fa-solid fa-circle-exclamation text-rose-400 text-lg';
+            } else if (type === 'success') {
+                icon.className = 'fa-solid fa-circle-check text-emerald-400 text-lg';
+            } else {
+                icon.className = 'fa-solid fa-circle-info text-indigo-400 text-lg';
+            }
+
+            box.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                box.classList.add('hidden');
+            }, 3500);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // Boot app
+        window.addEventListener('DOMContentLoaded', () => {
+            renderQuiz();
+            initCloudStorage();
+        });
+    </script>
+</body>
+</html>
